@@ -1,56 +1,57 @@
-# Welcome to your Expo app 👋
+# Mobile App (`apps/mobile`)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+React Native, Expo, TypeScript, and Expo Router mobile client for the GPS Activity Tracking App (**Phase 1 — UI, Types & Local Mock Architecture**).
 
-## Get started
+## Current Scope (Phase 1)
+- Supports `running`, `walking`, `hiking`, and `cycling` UI flows.
+- Uses local state and mock datasets (`src/data/mockActivities.ts`) to validate screens, navigation, route visualization, and metric formatting.
+- Firebase (`Auth`, `Firestore`, `Storage`, `Admin SDK`), live `expo-location` tracking, and persistent on-disk storage are deferred to later phases.
 
-1. Install dependencies
+## Project Layout
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```text
+apps/mobile/
+├── app/
+│   ├── (tabs)/
+│   │   ├── _layout.tsx    # Record, History, and Profile tab navigation
+│   │   ├── index.tsx      # Live recording screen (local state)
+│   │   ├── history.tsx    # Activity history list and sport filter
+│   │   └── profile.tsx    # Placeholder profile, privacy/location notes, account deletion UI
+│   └── activity/
+│       └── [id].tsx       # Activity detail view (route, metrics, GPS sample summary)
+└── src/
+    ├── components/
+    │   ├── map/
+    │   │   └── RouteMapView.tsx
+    │   └── tracking/
+    │       ├── MetricsGrid.tsx
+    │       ├── SportSelector.tsx
+    │       └── TrackingControls.tsx
+    ├── data/
+    │   └── mockActivities.ts
+    ├── types/
+    │   └── activity.ts
+    └── utils/
+        └── formatters.ts
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Architecture Notes
+GPS vs. metrics separation: Raw GpsSample points, computed ActivityMetrics, and ActivityRecord entries are kept distinct in src/types/activity.ts.
 
-### Other setup steps
+Map abstraction: RouteMapView.tsx accepts samples and mode ('live' | 'summary') so Apple MapKit / native map integration stays isolated behind one component boundary.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Pure formatters: Distance (km), pace (min/km), speed (km/h), duration (hh:mm:ss), and elevation (m) live as pure helpers in src/utils/formatters.ts.
 
-## Learn more
+Running & Checks
+See the root README.md for prerequisites and setup (npm install, cp .env.example .env, npx expo start). Inside apps/mobile, run:
+```text
+npm run typecheck
+npm run lint
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Related Docs:
+AGENTS.md — Agent conventions, boundaries, and task checklist.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+../../docs/architecture.md — System architecture and Phase 1 design rules.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+../../firebase/ — Security rules and backend scripts for upcoming phases.
