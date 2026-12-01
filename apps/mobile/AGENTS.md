@@ -1,41 +1,83 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md — GPS Activity Tracking App (`apps/mobile`)
 
-## Expo has changed — do not trust your training data
+## 1. Project Scope & Current Phase
+Mobile application for recording, storing, visualizing, and managing personal GPS sports activities (**Phase 1 — UI, Types & Local Mock Architecture**).
+- **App location:** `apps/mobile` within a monorepo, built with **Expo**, **React Native**, **TypeScript (`strict: true`)**, and **Expo Router**.
+- **Supported sports:** `running`, `walking`, `hiking`, `cycling`.
+- **Current iteration constraints (DO NOT integrate yet):**
+  - Do **not** integrate Firebase (Authentication, Cloud Firestore, Firebase Storage, Firebase Admin SDK).
+  - Do **not** integrate live `expo-location` hardware tracking or persistent on-disk storage yet.
+  - Keep everything working cleanly with local state and well-typed mock data to validate UI flows, visual states, and architecture boundaries.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## 2. Mandatory Architecture Rules
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+### GPS Data & Metrics Separation
+In `apps/mobile/src/types/activity.ts`, keep raw GPS samples, computed metrics, and activity records clearly separated:
+- `SportType`: `'running' | 'walking' | 'hiking' | 'cycling'`
+- `GpsSample`:
+  - `latitude: number`
+  - `longitude: number`
+  - `timestamp: number`
+  - `altitude: number | null`
+  - `horizontalAccuracy: number | null`
+  - `verticalAccuracy: number | null`
+  - `speed: number | null`
+  - `heading: number | null`
+- `ActivityMetrics`:
+  - `distanceMeters: number`
+  - `elapsedDurationSec: number`
+  - `movingDurationSec: number`
+  - `averagePaceSecPerKm: number | null`
+  - `averageSpeedMps: number`
+  - `elevationGainMeters: number`
+- `ActivityRecord`:
+  - `id: string`
+  - `sportType: SportType`
+  - `startedAt: number`
+  - `endedAt: number | null`
+  - `metrics: ActivityMetrics`
+  - `samples: GpsSample[]`
+  - `syncStatus: 'synced' | 'pending'`
 
-## Commands
+Do not conflate raw GPS samples with derived metrics, and keep GPS metric calculations independent from map providers.
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+### Map Provider Decoupling
+- Route rendering must go through `apps/mobile/src/components/map/RouteMapView.tsx`.
+- Required props: `samples: GpsSample[]` and `mode: 'live' | 'summary'`.
+- When native map SDKs or Apple MapKit are not wired up yet, render a clean visual route view from `samples` (such as an SVG route path with start/end markers and empty-state handling) acting as a single integration boundary for Apple MapKit on iOS.
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
+### Pure Formatting Utilities
+- Keep formatting in `apps/mobile/src/utils/formatters.ts` pure, deterministic, and decoupled from UI/map components:
+  - Distance (`km`)
+  - Pace (`min/km`, safely handling `null` or zero speed without `NaN` or `Infinity`)
+  - Speed (`km/h`)
+  - Duration (`hh:mm:ss`)
+  - Elevation gain (`m`)
 
-Run lint and typecheck before declaring any task done.
+## 3. Target File Structure
+Maintain and align work with these files:
+- `apps/mobile/src/types/activity.ts`
+- `apps/mobile/src/data/mockActivities.ts`
+- `apps/mobile/src/utils/formatters.ts`
+- `apps/mobile/src/components/map/RouteMapView.tsx`
+- `apps/mobile/src/components/tracking/SportSelector.tsx`
+- `apps/mobile/src/components/tracking/MetricsGrid.tsx`
+- `apps/mobile/src/components/tracking/TrackingControls.tsx` (`idle`, `recording`, `paused` states with Start, Pause, Resume, and Finish actions)
+- `apps/mobile/app/(tabs)/_layout.tsx` (Record, History, Profile tabs)
+- `apps/mobile/app/(tabs)/index.tsx` (live recording screen using local state, sport selection, route preview, metrics, and controls)
+- `apps/mobile/app/(tabs)/history.tsx` (mock activity list with sport filtering and navigation to `/activity/[id]`)
+- `apps/mobile/app/(tabs)/profile.tsx` (placeholder profile, location permissions/privacy disclosure, and account deletion confirmation UI)
+- `apps/mobile/app/activity/[id].tsx` (activity detail view with `RouteMapView` in `summary` mode, `MetricsGrid`, and GPS sample summary)
 
-## Navigation & Routing
+## 4. Coding, Privacy & UI Standards
+- **Strict TypeScript:** Keep `strict: true` clean; avoid `any` unless strictly justified and narrowed safely.
+- **UI & state coverage:** Handle `idle`, `recording`, and `paused` states cleanly, along with empty states and destructive confirmation flows (such as account deletion).
+- **Privacy & security:** Treat GPS coordinates as sensitive personal data. Never embed secrets, API keys, or sensitive identifiers in client code.
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## 5. Agent Boundaries & Completion Checklist
+- Do **not** install packages or modify native/config files (`ios/`, `android/`, `app.json`, `app.config.*`) unless explicitly requested.
+- Do **not** introduce Firebase SDKs or live `expo-location` in this phase.
+- Before finishing any task:
+  1. Run type-checking (`tsc --noEmit`) and linting if configured.
+  2. List all created or updated files.
+  3. Note any assumptions, mock limitations, and remaining items for later phases (real GPS, cloud sync, and full account/data deletion).
